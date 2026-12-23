@@ -6,5 +6,9 @@
 # Carpeta de descargas del modo CLI
 downloads/
 
+# Cookies locales (nunca subir al repo)
+cookies.txt
+*.cookies.txt
+
 # macOS
 .DS_Store

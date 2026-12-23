@@ -1,6 +1,8 @@
 package downloader
 
 import (
+	"os"
+	"path/filepath"
 	"slices"
 	"testing"
 )
@@ -84,4 +86,62 @@ func TestExtractYtDlpError(t *testing.T) {
 	if got != want {
 		t.Fatalf("got %q, want %q", got, want)
 	}
+}
+
+func TestBuildArgsWithCookies(t *testing.T) {
+	y := &YtDlp{binary: "yt-dlp", hasFFmpeg: true}
+	args, err := y.buildArgs("https://www.youtube.com/watch?v=dQw4w9WgXcQ", DownloadOptions{
+		OutputDir:   "./downloads",
+		Quality:     "720",
+		CookiesFile: "/tmp/cookies.txt",
+	})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	idx := slices.Index(args, "--cookies")
+	if idx == -1 || idx+1 >= len(args) || args[idx+1] != "/tmp/cookies.txt" {
+		t.Fatalf("expected --cookies /tmp/cookies.txt in %v", args)
+	}
+}
+
+func TestPrepareTempCookiesFileFromEnv(t *testing.T) {
+	t.Setenv("YTDLP_COOKIES", "# Netscape HTTP Cookie File\n.youtube.com\tTRUE\t/\tTRUE\t0\tTEST\t123")
+	t.Setenv("YTDLP_COOKIES_FILE", "")
+
+	path, cleanup, err := prepareTempCookiesFile()
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if path == "" {
+		t.Fatal("expected non-empty temp cookies path")
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("failed reading temp cookies: %v", err)
+	}
+	if len(data) == 0 {
+		t.Fatal("expected non-empty temp cookies file")
+	}
+	cleanup()
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Fatalf("expected temp cookies file to be removed after cleanup")
+	}
+
+	t.Run("from YTDLP_COOKIES_FILE", func(t *testing.T) {
+		t.Setenv("YTDLP_COOKIES", "")
+		src := filepath.Join(t.TempDir(), "cookies.txt")
+		if err := os.WriteFile(src, []byte("cookie-data"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		t.Setenv("YTDLP_COOKIES_FILE", src)
+
+		p, clean, err := prepareTempCookiesFile()
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		defer clean()
+		if p == "" || p == src {
+			t.Fatalf("expected a temporary copy of cookies file, got %q", p)
+		}
+	})
 }

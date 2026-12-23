@@ -18,6 +18,7 @@ type DownloadOptions struct {
 	AudioOnly   bool
 	AudioFormat string
 	Quality     string
+	CookiesFile string
 }
 
 var validQualities = map[string]bool{
@@ -92,6 +93,10 @@ func (y *YtDlp) buildArgs(videoURL string, opts DownloadOptions) ([]string, erro
 		"--no-playlist",
 	}
 
+	if opts.CookiesFile != "" {
+		args = append(args, "--cookies", opts.CookiesFile)
+	}
+
 	if opts.AudioOnly {
 		audioFormat, err := normalizeAudioFormat(opts.AudioFormat)
 		if err != nil {
@@ -146,6 +151,47 @@ func (y *YtDlp) buildArgs(videoURL string, opts DownloadOptions) ([]string, erro
 	return args, nil
 }
 
+func prepareTempCookiesFile() (string, func(), error) {
+	noop := func() {}
+	var content []byte
+
+	if raw := strings.TrimSpace(os.Getenv("YTDLP_COOKIES")); raw != "" {
+		content = []byte(raw + "\n")
+	} else {
+		path := strings.TrimSpace(os.Getenv("YTDLP_COOKIES_FILE"))
+		if path == "" {
+			if _, err := os.Stat("/etc/secrets/cookies.txt"); err == nil {
+				path = "/etc/secrets/cookies.txt"
+			}
+		}
+		if path != "" {
+			data, err := os.ReadFile(path)
+			if err != nil {
+				return "", noop, fmt.Errorf("no se pudo leer el archivo de cookies (%s): %w", path, err)
+			}
+			content = data
+		}
+	}
+
+	if len(content) == 0 {
+		return "", noop, nil
+	}
+
+	tmpFile, err := os.CreateTemp("", "ytdlp-cookies-*.txt")
+	if err != nil {
+		return "", noop, fmt.Errorf("no se pudo crear archivo temporal de cookies: %w", err)
+	}
+	tmpPath := tmpFile.Name()
+	if _, err := tmpFile.Write(content); err != nil {
+		_ = tmpFile.Close()
+		_ = os.Remove(tmpPath)
+		return "", noop, fmt.Errorf("no se pudo escribir cookies temporales: %w", err)
+	}
+	_ = tmpFile.Close()
+
+	return tmpPath, func() { _ = os.Remove(tmpPath) }, nil
+}
+
 func (y *YtDlp) Download(
 	ctx context.Context,
 	videoURL string,
@@ -154,6 +200,15 @@ func (y *YtDlp) Download(
 
 	if err := os.MkdirAll(opts.OutputDir, 0755); err != nil {
 		return fmt.Errorf("no se pudo crear el directorio: %w", err)
+	}
+
+	if opts.CookiesFile == "" {
+		cookiesPath, cleanup, err := prepareTempCookiesFile()
+		if err != nil {
+			return err
+		}
+		defer cleanup()
+		opts.CookiesFile = cookiesPath
 	}
 
 	args, err := y.buildArgs(videoURL, opts)
