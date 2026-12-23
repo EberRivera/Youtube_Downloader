@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Descargador Multimedia</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 2rem 1rem;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 580px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.75rem;
+    }
+
+    h1 {
+      margin: 0 0 0.25rem;
+      font-size: 1.5rem;
+    }
+
+    .subtitle {
+      margin: 0 0 1.4rem;
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+
+    label {
+      display: block;
+      font-size: 0.88rem;
+      color: var(--muted);
+      margin-bottom: 0.4rem;
+    }
+
+    input[type="url"],
+    select {
+      width: 100%;
+      padding: 0.7rem 0.85rem;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 0.95rem;
+      margin-bottom: 1rem;
+    }
+
+    input[type="url"]:focus,
+    select:focus {
+      outline: 2px solid var(--accent);
+      border-color: transparent;
+    }
+
+    .row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1rem;
+      margin-bottom: 0.5rem;
+    }
+
+    @media (max-width: 540px) {
+      .row {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    button {
+      width: 100%;
+      padding: 0.8rem 1rem;
+      border: none;
+      border-radius: 8px;
+      background: var(--accent);
+      color: white;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+
+    button:hover:not(:disabled) {
+      background: var(--accent-hover);
+    }
+
+    button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .status {
+      margin-top: 1rem;
+      padding: 0.75rem 1rem;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      display: none;
+    }
+
+    .status.ok {
+      display: block;
+      background: rgba(34, 197, 94, 0.12);
+      border: 1px solid rgba(34, 197, 94, 0.4);
+      color: #86efac;
+    }
+
+    .status.err {
+      display: block;
+      background: rgba(239, 68, 68, 0.12);
+      border: 1px solid rgba(239, 68, 68, 0.4);
+      color: #fca5a5;
+    }
+
+    .status.loading {
+      display: block;
+      background: rgba(59, 130, 246, 0.12);
+      border: 1px solid rgba(59, 130, 246, 0.4);
+      color: #93c5fd;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="container">
+    <div class="card">
+      <h1>Descargador Multimedia</h1>
+      <p class="subtitle">Descarga videos o solo audio directamente desde tu navegador.</p>
+
+      <form id="dl-form">
+        <label for="url">URL del video</label>
+        <input id="url" type="url" required placeholder="https://www.youtube.com/watch?v=..." />
+
+        <div class="row">
+          <div>
+            <label for="mode">Tipo de descarga</label>
+            <select id="mode">
+              <option value="video">Video + Audio</option>
+              <option value="audio">Solo Audio</option>
+            </select>
+          </div>
+
+          <div id="quality-group">
+            <label for="quality">Resolución máxima</label>
+            <select id="quality">
+              <option value="best">Mejor disponible</option>
+              <option value="2160">4K (2160p)</option>
+              <option value="1440">2K (1440p)</option>
+              <option value="1080">Full HD (1080p)</option>
+              <option value="720">HD (720p)</option>
+              <option value="480">SD (480p)</option>
+              <option value="360">Baja (360p)</option>
+            </select>
+          </div>
+
+          <div id="audio-group" style="display: none;">
+            <label for="audio-format">Formato de audio</label>
+            <select id="audio-format">
+              <option value="mp3">MP3</option>
+              <option value="m4a">M4A</option>
+              <option value="opus">OPUS</option>
+              <option value="wav">WAV</option>
+              <option value="flac">FLAC</option>
+            </select>
+          </div>
+        </div>
+
+        <button id="submit-btn" type="submit">Descargar</button>
+      </form>
+
+      <div id="status" class="status"></div>
+    </div>
+  </div>
+
+  <script>
+    const form = document.getElementById("dl-form");
+    const modeSelect = document.getElementById("mode");
+    const qualityGroup = document.getElementById("quality-group");
+    const audioGroup = document.getElementById("audio-group");
+    const statusBox = document.getElementById("status");
+    const submitBtn = document.getElementById("submit-btn");
+
+    modeSelect.addEventListener("change", () => {
+      const isAudio = modeSelect.value === "audio";
+      qualityGroup.style.display = isAudio ? "none" : "block";
+      audioGroup.style.display = isAudio ? "block" : "none";
+    });
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const url = document.getElementById("url").value.trim();
+      const isAudio = modeSelect.value === "audio";
+      const quality = document.getElementById("quality").value;
+      const audioFormat = document.getElementById("audio-format").value;
+
+      submitBtn.disabled = true;
+      statusBox.className = "status loading";
+      statusBox.textContent = "Preparando descarga... esto puede tardar unos segundos.";
+
+      try {
+        const res = await fetch("/api/download", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            url,
+            audioOnly: isAudio,
+            quality: isAudio ? "" : quality,
+            audioFormat: isAudio ? audioFormat : ""
+          })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok || !data.token) {
+          throw new Error(data.error || "Error al descargar");
+        }
+
+        statusBox.className = "status ok";
+        statusBox.textContent = "Descarga iniciada en tu navegador: " + data.file;
+
+        const a = document.createElement("a");
+        a.href = "/download/" + encodeURIComponent(data.token);
+        a.download = data.file || "";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+      } catch (err) {
+        statusBox.className = "status err";
+        statusBox.textContent = err.message;
+      } finally {
+        submitBtn.disabled = false;
+      }
+    });
+  </script>
+</body>
+
+</html>

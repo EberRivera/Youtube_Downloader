@@ -1,0 +1,10 @@
+# Binarios compilados
+/mediacli
+/mediaweb
+*.exe
+
+# Carpeta de descargas del modo CLI
+downloads/
+
+# macOS
+.DS_Store
