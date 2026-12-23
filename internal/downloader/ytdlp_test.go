@@ -76,3 +76,12 @@ func TestBuildArgs(t *testing.T) {
 		}
 	})
 }
+
+func TestExtractYtDlpError(t *testing.T) {
+	stderr := "WARNING: something\nERROR: [youtube] abc: Sign in to confirm you're not a bot\n"
+	got := extractYtDlpError(stderr)
+	want := "[youtube] abc: Sign in to confirm you're not a bot"
+	if got != want {
+		t.Fatalf("got %q, want %q", got, want)
+	}
+}

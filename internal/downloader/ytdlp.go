@@ -2,9 +2,11 @@
 package downloader
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -165,8 +167,9 @@ func (y *YtDlp) Download(
 		args...,
 	)
 
+	var stderrBuf bytes.Buffer
 	cmd.Stdout = os.Stdout
-	cmd.Stderr = os.Stderr
+	cmd.Stderr = io.MultiWriter(os.Stderr, &stderrBuf)
 
 	fmt.Println("Iniciando descarga...")
 
@@ -174,10 +177,29 @@ func (y *YtDlp) Download(
 		if errors.Is(ctx.Err(), context.Canceled) {
 			return fmt.Errorf("descarga cancelada por el usuario")
 		}
+		if detail := extractYtDlpError(stderrBuf.String()); detail != "" {
+			return fmt.Errorf("falló la descarga: %s", detail)
+		}
 		return fmt.Errorf("falló la descarga: %w", err)
 	}
 
 	fmt.Println("Descarga finalizada.")
 
 	return nil
+}
+
+func extractYtDlpError(stderr string) string {
+	lines := strings.Split(strings.TrimSpace(stderr), "\n")
+	for i := len(lines) - 1; i >= 0; i-- {
+		line := strings.TrimSpace(lines[i])
+		if strings.HasPrefix(line, "ERROR:") {
+			return strings.TrimSpace(strings.TrimPrefix(line, "ERROR:"))
+		}
+	}
+	for i := len(lines) - 1; i >= 0; i-- {
+		if line := strings.TrimSpace(lines[i]); line != "" {
+			return line
+		}
+	}
+	return ""
 }
