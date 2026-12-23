@@ -1,0 +1,6 @@
+.git
+downloads
+mediacli
+mediaweb
+*.exe
+.DS_Store

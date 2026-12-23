@@ -231,8 +231,15 @@ func newServerMux(application *app.DownloaderApp, store *downloadStore) (http.Ha
 	return mux, nil
 }
 
+func defaultAddr() string {
+	if port := strings.TrimSpace(os.Getenv("PORT")); port != "" {
+		return ":" + port
+	}
+	return ":8080"
+}
+
 func main() {
-	addr := flag.String("addr", ":8080", "Dirección y puerto del servidor web")
+	addr := flag.String("addr", defaultAddr(), "Dirección y puerto del servidor web")
 	flag.Parse()
 
 	application, err := app.NewDownloaderApp()
